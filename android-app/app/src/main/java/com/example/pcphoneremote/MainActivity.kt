@@ -119,9 +119,7 @@ class MainActivity : ComponentActivity() {
             }
 
             // Correct Foreground Service launch
-            applicationContext.startForegroundService(
-    serviceIntent
-)
+            startForegroundService(serviceIntent)
         }
     }
 }
