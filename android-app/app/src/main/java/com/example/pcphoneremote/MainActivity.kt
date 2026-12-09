@@ -11,10 +11,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.ComponentActivity
-import androidx.core.content.ContextCompat
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
 
     private lateinit var ipInput: EditText
     private lateinit var tokenInput: EditText
@@ -29,28 +27,33 @@ class MainActivity : ComponentActivity() {
             setPadding(32, 48, 32, 32)
         }
 
-        fun field(hintText: String): EditText {
-            return EditText(this).apply {
-                hint = hintText
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            }
+        val title = TextView(this).apply {
+            text = "PC Phone Remote\n\nConnect your phone to the same Wi-Fi as your PC."
+            textSize = 19f
         }
 
-        layout.addView(TextView(this).apply {
-            text = "PC Phone Remote\nConnect your Android phone to the same Wi-Fi as your Windows PC."
-            textSize = 19f
-        })
+        layout.addView(title)
 
-        ipInput = field("PC IP address (example: 192.168.1.10)")
-        tokenInput = field("Pairing token")
+        ipInput = EditText(this).apply {
+            hint = "PC IP Address (192.168.1.10)"
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        tokenInput = EditText(this).apply {
+            hint = "Pairing Token"
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
 
         layout.addView(ipInput)
         layout.addView(tokenInput)
 
-        layout.addView(Button(this).apply {
+        val accessibilityButton = Button(this).apply {
             text = "Enable Accessibility Control"
 
             setOnClickListener {
@@ -58,9 +61,11 @@ class MainActivity : ComponentActivity() {
                     Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 )
             }
-        })
+        }
 
-        layout.addView(Button(this).apply {
+        layout.addView(accessibilityButton)
+
+        val connectButton = Button(this).apply {
             text = "Connect & Start Mirroring"
 
             setOnClickListener {
@@ -68,8 +73,12 @@ class MainActivity : ComponentActivity() {
                 val host = ipInput.text.toString().trim()
                 val token = tokenInput.text.toString().trim()
 
-                if (host.isBlank() || token.isBlank()) {
-                    ipInput.error = "Enter PC IP"
+                if (host.isEmpty()) {
+                    ipInput.error = "Enter PC IP address"
+                    return@setOnClickListener
+                }
+
+                if (token.isEmpty()) {
                     tokenInput.error = "Enter pairing token"
                     return@setOnClickListener
                 }
@@ -81,45 +90,71 @@ class MainActivity : ComponentActivity() {
                     getSystemService(MEDIA_PROJECTION_SERVICE)
                             as MediaProjectionManager
 
+                val captureIntent =
+                    manager.createScreenCaptureIntent()
+
                 startActivityForResult(
-                    manager.createScreenCaptureIntent(),
+                    captureIntent,
                     projectionRequest
                 )
             }
-        })
+        }
+
+        layout.addView(connectButton)
 
         layout.addView(TextView(this).apply {
-            text = "Approve screen capture and enable Accessibility service to control your phone."
-            textSize = 13f
-            setPadding(0, 24, 0, 0)
+            text = """
+                
+                Instructions:
+                
+                1. Connect PC and phone to same Wi-Fi.
+                2. Enter PC IP address.
+                3. Enter pairing token.
+                4. Enable Accessibility service.
+                5. Approve screen sharing permission.
+                
+                Keep this app running while sharing.
+            """.trimIndent()
+
+            textSize = 14f
+            setPadding(0, 25, 0, 0)
         })
 
         setContentView(layout)
     }
 
-    @Deprecated("Deprecated API retained for compatibility")
+    @Deprecated("Deprecated Android API retained for compatibility")
     override fun onActivityResult(
         requestCode: Int,
         resultCode: Int,
         data: Intent?
     ) {
-        super.onActivityResult(requestCode, resultCode, data)
+        super.onActivityResult(
+            requestCode,
+            resultCode,
+            data
+        )
 
         if (
             requestCode == projectionRequest &&
             resultCode == Activity.RESULT_OK &&
             data != null
         ) {
+
             val serviceIntent = Intent(
-                this,
+                this@MainActivity,
                 ProjectionService::class.java
             ).apply {
+
                 putExtra("resultCode", resultCode)
                 putExtra("data", data)
+
             }
 
-            // Correct Foreground Service launch
-            startForegroundService(serviceIntent)
+            // Start Android Foreground Service
+            this@MainActivity.startForegroundService(
+                serviceIntent
+            )
         }
     }
 }
